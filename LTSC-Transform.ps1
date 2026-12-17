@@ -112,7 +112,7 @@ if (-not (Test-Path -Path $coreManifest)) {
 }
 Import-Module -Name $coreManifest -Force
 
-function Invoke-SelectedStages {
+function Invoke-SelectedStage {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Delegates ShouldProcess to LTSC.Core stage functions.')]
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
@@ -227,21 +227,21 @@ function Show-InteractiveMenu {
         $choice = (Read-Host -Prompt 'Select an operation').Trim().ToUpperInvariant()
 
         switch ($choice) {
-            '1' { Invoke-SelectedStages -StageList @(1) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
-            '2' { Invoke-SelectedStages -StageList @(2) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
-            '3' { Invoke-SelectedStages -StageList @(3) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
-            '4' { Invoke-SelectedStages -StageList @(4) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
-            '5' { Invoke-SelectedStages -StageList @(5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
+            '1' { Invoke-SelectedStage -StageList @(1) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
+            '2' { Invoke-SelectedStage -StageList @(2) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
+            '3' { Invoke-SelectedStage -StageList @(3) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
+            '4' { Invoke-SelectedStage -StageList @(4) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
+            '5' { Invoke-SelectedStage -StageList @(5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $false -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath }
             '6' {
                 [void](Invoke-DefenderOptimization -Profile $optDefenderProfile -BackupPath $BackupPath)
             }
             'A' {
-                Invoke-SelectedStages -StageList @(1, 2, 3, 4, 5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $optIncludeDefender -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath
+                Invoke-SelectedStage -StageList @(1, 2, 3, 4, 5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $optIncludeDefender -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath
                 Write-Host "`n[COMPLETE] LTSC Transformation finished. Reboot recommended to finalize shell changes." -ForegroundColor Green
             }
             'D' {
                 Write-Host "`n[SIMULATION] Executing full dry-run with -WhatIf (no backup directories created)..." -ForegroundColor Magenta
-                Invoke-SelectedStages -StageList @(1, 2, 3, 4, 5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $optIncludeDefender -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath -WhatIf
+                Invoke-SelectedStage -StageList @(1, 2, 3, 4, 5) -OptKeepXbox $optKeepXbox -OptKeepWidgets $optKeepWidgets -OptKeepCopilot $optKeepCopilot -OptSkipProvisioned $optSkipProvisioned -OptSearchMode $optSearchMode -OptIncludeDefender $optIncludeDefender -OptDefenderProfile $optDefenderProfile -OptBackupPath $BackupPath -WhatIf
             }
             'X' { $optKeepXbox = -not $optKeepXbox }
             'W' { $optKeepWidgets = -not $optKeepWidgets }
@@ -281,7 +281,7 @@ if ($Interactive) {
     Show-InteractiveMenu
 }
 else {
-    Invoke-SelectedStages `
+    Invoke-SelectedStage `
         -StageList $Stages `
         -OptKeepXbox ([bool]$KeepXbox) `
         -OptKeepWidgets ([bool]$KeepWidgets) `
