@@ -1,49 +1,130 @@
-# Set-MinimalDefender.ps1
-# Minimalist, Production-Grade Windows Defender Performance Optimization
-# Maintains 100% Core Real-Time & Heuristic Protection while eliminating CPU spikes and disk thrashing.
+<#
+.SYNOPSIS
+    Set-MinimalDefender.ps1 - Windows Defender Performance Tuning & Restoration Utility.
 
-[CmdletBinding()]
-param()
+.DESCRIPTION
+    Applies either the Balanced (zero security trade-off) or Minimal (maximum IO/CPU reduction)
+    Windows Defender performance policy, with Tamper Protection awareness, proper enum handling,
+    -WhatIf simulation support, manifest rollback tracking, and -RestoreDefaults support.
 
-# Ensure elevated execution
-$CurrentUser = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $CurrentUser.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Error "[FATAL] Administrator privileges required. Run PowerShell as Administrator."
+.PARAMETER Profile
+    Optimization profile:
+    - Minimal (default): Disables archive, removable-drive, email, and QUIC scanning plus low-CPU idle scheduling.
+    - Balanced: Keeps all scanning active while enforcing low CPU priority, 15% CPU cap, and idle-only scheduled scans.
+
+.PARAMETER CpuLoadFactor
+    Optional override for ScanAvgCPULoadFactor (5..100).
+
+.PARAMETER KeepArchiveScanning
+    Keeps ZIP/RAR/7z archive scanning enabled when using the Minimal profile.
+
+.PARAMETER KeepQuicParsing
+    Keeps QUIC (HTTP/3) protocol inspection enabled when using the Minimal profile.
+
+.PARAMETER KeepRemovableDriveScanning
+    Keeps removable/USB drive scanning enabled when using the Minimal profile.
+
+.PARAMETER KeepEmailScanning
+    Keeps email scanning enabled when using the Minimal profile.
+
+.PARAMETER RestoreDefaults
+    Restores standard Microsoft default values for the tuned Defender preferences.
+
+.PARAMETER BackupPath
+    Root directory where rollback snapshots and logs are saved when changes occur.
+
+.EXAMPLE
+    .\Set-MinimalDefender.ps1 -Profile Balanced -WhatIf
+    Previews Balanced Defender settings without applying changes.
+
+.EXAMPLE
+    .\Set-MinimalDefender.ps1 -RestoreDefaults
+    Restores Microsoft default Defender preferences.
+#>
+
+#Requires -RunAsAdministrator
+
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'CLI status banner and summary output.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Delegates ShouldProcess checks to LTSC.Core Defender functions.')]
+[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+param(
+    [Parameter(Mandatory = $false)]
+    [ValidateSet('Balanced', 'Minimal')]
+    [string]$Profile = 'Minimal',
+
+    [Parameter(Mandatory = $false)]
+    [ValidateRange(5, 100)]
+    [int]$CpuLoadFactor = 0,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$KeepArchiveScanning,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$KeepQuicParsing,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$KeepRemovableDriveScanning,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$KeepEmailScanning,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$RestoreDefaults,
+
+    [Parameter(Mandatory = $false)]
+    [string]$BackupPath = "$env:SystemDrive\LTSC-Transform-Backups"
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$coreManifest = Join-Path -Path $PSScriptRoot -ChildPath 'src\LTSC.Core.psd1'
+if (-not (Test-Path -Path $coreManifest)) {
+    throw "Required engine module not found at: $coreManifest"
+}
+Import-Module -Name $coreManifest -Force
+
+if ($RestoreDefaults) {
+    $restored = Restore-DefenderDefault -WhatIf:([bool]$WhatIfPreference)
+    if (-not $restored) {
+        Write-Host "`n[ERROR] One or more default Defender settings failed to restore." -ForegroundColor Red
+        exit 1
+    }
+    if (-not $WhatIfPreference) {
+        Write-Host "`n[SUCCESS] Default Windows Defender preferences restored." -ForegroundColor Green
+    }
+    exit 0
+}
+
+Write-Host '==========================================================' -ForegroundColor Cyan
+Write-Host "  WINDOWS DEFENDER PERFORMANCE POLICY ($($Profile.ToUpperInvariant()))" -ForegroundColor Cyan
+Write-Host '==========================================================' -ForegroundColor Cyan
+
+$result = Invoke-DefenderOptimization `
+    -Profile $Profile `
+    -CpuLoadFactor $CpuLoadFactor `
+    -KeepArchiveScanning:$KeepArchiveScanning `
+    -KeepQuicParsing:$KeepQuicParsing `
+    -KeepRemovableDriveScanning:$KeepRemovableDriveScanning `
+    -KeepEmailScanning:$KeepEmailScanning `
+    -BackupPath $BackupPath `
+    -WhatIf:([bool]$WhatIfPreference)
+
+if ($WhatIfPreference) {
+    Write-Host "`n[DRY-RUN] Simulation completed. No Defender settings were modified." -ForegroundColor Magenta
+    exit 0
+}
+
+if (-not $result.Success) {
+    Write-Host "`n[ERROR] Defender optimization completed with errors:" -ForegroundColor Red
+    foreach ($err in $result.Failed) {
+        Write-Host "  - $err" -ForegroundColor Red
+    }
+    if ($result.TamperProtected -eq $true) {
+        Write-Host 'Tip: Disable Tamper Protection temporarily in Windows Security -> Virus & threat protection settings, then re-run.' -ForegroundColor Yellow
+    }
     exit 1
 }
 
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  APPLYING MINIMALIST DEFENDER PERFORMANCE POLICY" -ForegroundColor Cyan
-Write-Host "==========================================================" -ForegroundColor Cyan
-
-# 1. Disable archive scanning (Prevents CPU/Disk thrashing on ZIP/RAR/7z archives)
-Write-Host "[1/7] Disabling Archive Scanning (ZIP/RAR/7z)..." -ForegroundColor Yellow
-Set-MpPreference -DisableArchiveScanning $true
-
-# 2. Lower Defender CPU priority to Low Priority (Prevents micro-stutters and frame drops in games)
-Write-Host "[2/7] Enabling Low CPU Priority for scanning threads..." -ForegroundColor Yellow
-Set-MpPreference -EnableLowCpuPriority $true
-
-# 3. Restrict scan CPU utilization ceiling to 10%
-Write-Host "[3/7] Clamping Maximum CPU Load Factor to 10%..." -ForegroundColor Yellow
-Set-MpPreference -ScanAvgCPULoadFactor 10
-
-# 4. Disable background scanning of removable drives and external SSDs
-Write-Host "[4/7] Disabling Removable & External Drive background scans..." -ForegroundColor Yellow
-Set-MpPreference -DisableRemovableDriveScanning $true
-
-# 5. Disable unused legacy protocol parsing (Email & QUIC inspection)
-Write-Host "[5/7] Disabling Email & QUIC Network Inspection..." -ForegroundColor Yellow
-Set-MpPreference -DisableEmailScanning $true
-Set-MpPreference -DisableQuicParsing $true
-
-# 6. Execute scheduled scans strictly when system is completely Idle
-Write-Host "[6/7] Enforcing Idle-Only scheduled scan execution..." -ForegroundColor Yellow
-Set-MpPreference -ScanOnlyIfIdleEnabled $true
-
-# 7. Strictly respect exclusions in Quick Scans
-Write-Host "[7/7] Enforcing strict exclusion respect in quick scans..." -ForegroundColor Yellow
-Set-MpPreference -QuickScanIncludeExclusions $false
-
-Write-Host "`n[SUCCESS] Minimal Defender policy applied successfully!" -ForegroundColor Green
-Write-Host "Real-Time Protection & Heuristic Behavior Monitoring remain fully ACTIVE." -ForegroundColor Green
+Write-Host "`n[SUCCESS] Defender '$Profile' policy applied ($($result.Applied.Count) updated, $($result.Skipped.Count) skipped)." -ForegroundColor Green
+Write-Host "Real-Time Protection: $($result.RealTimeProtectionEnabled) | Behavior Monitoring: $($result.BehaviorMonitorEnabled)" -ForegroundColor Green

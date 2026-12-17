@@ -1,0 +1,16 @@
+# Backup & runtime artifacts
+LTSC-Transform-Backups/
+*.log
+*.reg
+rollback-manifest.json
+
+# Test outputs
+TestResults.xml
+coverage.xml
+
+# IDE & OS clutter
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
